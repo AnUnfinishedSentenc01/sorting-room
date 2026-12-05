@@ -1,0 +1,219 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>The Sorting Room</title>
+<style>
+:root{color-scheme:dark;--bg:#172321;--panel:#202f2b;--line:#43534a;--ink:#f3efe2;--muted:#bdc8bb;--gold:#eed094;--paper:#eee6d2;--dark:#24352e}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,sans-serif}button,label.import{font:inherit;color:inherit;cursor:pointer}button:focus-visible,label:focus-within{outline:3px solid #a5dccc;outline-offset:3px}button:disabled{cursor:default;opacity:.45}
+.shell{max-width:1120px;margin:auto;padding:36px 26px}header{display:flex;align-items:end;justify-content:space-between;gap:24px;border-bottom:1px solid var(--line);padding-bottom:20px}h1,h2,p{margin:0}h1{font:clamp(36px,6vw,63px)/1 Georgia,serif;letter-spacing:-.045em}header p,.muted{color:var(--muted)}header p{margin-top:8px}.total{text-align:right;min-width:160px}.total strong{display:block;color:var(--gold);font:32px Georgia,serif}progress{appearance:none;width:100%;height:5px;display:block;margin-top:9px;border:0;background:var(--line);border-radius:8px;overflow:hidden}progress::-webkit-progress-bar{background:var(--line)}progress::-webkit-progress-value{background:var(--gold)}progress::-moz-progress-bar{background:var(--gold)}
+main{display:grid;grid-template-columns:230px 1fr;gap:24px;margin-top:24px}aside h2{font-size:14px;margin-bottom:10px;color:var(--muted)}nav{display:grid;gap:6px}button.desk{display:grid;grid-template-columns:1fr auto;gap:8px;text-align:left;padding:11px 12px;border:1px solid transparent;background:transparent;border-radius:8px}button.desk:hover,.desk[aria-pressed=true]{background:var(--panel);border-color:var(--line)}.desk[aria-pressed=true]{color:var(--gold)}.desk small{font-variant-numeric:tabular-nums;color:var(--muted)}
+.station{min-width:0}.heading{display:flex;justify-content:space-between;align-items:baseline;gap:12px;margin-bottom:10px}.heading h2{font:30px Georgia,serif}.heading span{font-variant-numeric:tabular-nums;color:var(--gold)}.rule{color:var(--muted);margin-bottom:16px}
+.card{background:var(--paper);color:var(--dark);border-radius:10px;padding:22px 24px;min-height:170px;display:grid;grid-template-columns:72px 1fr;align-items:center;gap:18px;box-shadow:0 5px 0 #adab93}.stamp{border:1px solid #a1a995;border-radius:6px;height:72px;display:grid;place-items:center;font-size:36px;background:#e1dbc6}.record{font:700 11px system-ui,sans-serif;letter-spacing:.12em;text-transform:uppercase}.item{font:clamp(22px,4vw,36px)/1.15 Georgia,serif;margin:6px 0}.facts{font-size:14px}.facts strong{font-weight:700}
+.bins{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px;margin-top:17px}.bin{color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:8px;text-align:left;padding:10px;min-height:77px;display:grid;align-content:start;gap:5px}.bin:hover{background:#32453a;border-color:var(--gold)}kbd{font:12px ui-monospace,monospace;border:1px solid #687768;border-radius:4px;min-width:21px;width:max-content;padding:1px 5px;color:var(--gold)}.bin.correct{border-color:#9fd2a5;background:#304738}.bin.wrong{border-color:#eca58d;background:#4c332c}.feedback{min-height:52px;padding:12px 0;color:var(--gold)}.actions,.save{display:flex;flex-wrap:wrap;align-items:center;gap:8px}.plain,label.import{background:transparent;border:1px solid var(--line);padding:6px 10px;border-radius:6px}.plain:hover,label.import:hover{border-color:var(--gold)}.stats{color:var(--muted);margin-left:auto}.save{border-top:1px solid var(--line);margin-top:26px;padding-top:14px;font-size:13px;color:var(--muted)}.save p{margin-right:auto}.import input{width:1px;height:1px;position:absolute;opacity:0}.log{margin-top:18px;color:var(--muted)}summary{cursor:pointer;width:max-content}.log ol{padding-left:21px;margin:7px 0}.log li{padding:2px 0}.completion{grid-column:1/-1}.completion .plain{margin-top:10px;border-color:#8d987e}
+@media(max-width:760px){main{grid-template-columns:1fr}nav{grid-template-columns:repeat(2,minmax(0,1fr))}.shell{padding:22px 15px}.heading h2{font-size:24px}}@media(max-width:480px){header{align-items:start;flex-direction:column}.total{text-align:left;width:100%}.bins{grid-template-columns:repeat(2,1fr)}.card{padding:14px;gap:12px;grid-template-columns:48px 1fr}.stamp{height:48px;font-size:25px}.stats{margin-left:0}}
+</style>
+<div class="shell">
+<header><div><h1>The Sorting Room</h1><p>A quiet shift at the municipal archive</p></div><div class="total"><strong id="total"></strong><span>of 24,000 items filed</span><progress id="progress" max="24000" value="0" aria-label="Total archive progress"></progress></div></header>
+<main><aside><h2>Archive desks</h2><nav id="desks" aria-label="Archive desks"></nav></aside>
+<section class="station" aria-labelledby="stationTitle">
+<div class="heading"><h2 id="stationTitle"></h2><span id="batch"></span></div>
+<p class="rule" id="rule"></p>
+<div class="card" id="card"></div>
+<div class="bins" id="bins"></div>
+<p class="feedback" id="feedback" role="status"></p>
+<div class="actions"><button id="hint" class="plain">Hint <kbd>H</kbd></button><button id="undo" class="plain">Undo last filing <kbd>U</kbd></button><span id="stats" class="stats"></span></div>
+<details class="log"><summary>Recently filed</summary><ol id="log"></ol></details>
+</section></main>
+<footer class="save"><p id="saveStatus" role="status"></p><button id="export" class="plain">Export save</button><label class="import">Import save<input id="import" type="file" accept=".json,application/json" aria-label="Import save"></label></footer>
+</div>
+<script>
+'use strict';
+const SIZE = 4000, BATCH = 50, SAVE_KEY = 'the-sorting-room-v1';
+const lists = {
+places: ['Wattle Point','Harbour End','Fern Hollow','West Quay','Myrtle Hill','Old Town','Piper Bay','Gull Island','Orchard Vale','Signal Ridge','Cedar Wharf','Mill Cross'],
+names: ['Avery','Bell','Chen','Dawson','Ellis','Foster','Green','Hale','Ito','Khan','Lopez','Mercer','Ng','Ortiz','Patel','Quinn','Reed','Singh','Tran','Voss','Wu','Young'],
+subjects: ['Ferry landing','Town hall','Winter market','Botanic garden','Beach pavilion','Reading room','Railway station','Clock tower','Bandstand','Old bakery','Swimming baths','Picture theatre'],
+objects: ['Compass','Thimble','Ink bottle','Tile','Button','Brooch','Paperweight','Bookend','Bead','Cup','Lamp shade','Miniature frame'],
+colours: ['Amber','Indigo','Moss green','Cream','Rust','Slate blue','Rose','Ivory'],
+plants: ['Coastal banksia','Silver wattle','Blue gum','Native violet','Button grass','Tea tree','Native mint','Pencil pine','Mountain pepper','Golden pea','Waratah','Fern'],
+titles: ['Ferry timetable','Flower show programme','Cinema ticket','Library notice','Town map','Museum flyer','Dance card','Market poster','Concert handbill','Bus ticket','Trade catalogue','Exhibition guide']
+};
+const pick = (items,r) => items[Math.floor(r()*items.length)];
+function rng(seed) {
+  return () => {
+    seed = (seed + 0x6D2B79F5) | 0;
+    let value = Math.imul(seed ^ seed >>> 15, seed | 1);
+    value ^= value + Math.imul(value ^ value >>> 7, value | 61);
+    return ((value ^ value >>> 14) >>> 0)/4294967296;
+  };
+}
+function record(title, fields, bin) { return {title, fields, bin}; }
+const desks = [
+ {name:'Dead Letter Office', icon:'✉︎', bins:['A–F','G–L','M–R','S–Z'], rule:'File by the first letter of the recipient’s surname.',
+  make(r){const name=pick(lists.names,r); return record(pick(['Postcard','Registered letter','Air-mail envelope','Unclaimed parcel'],r)+' for '+name,[['Recipient surname',name],['Postmark',pick(lists.places,r)]],name[0]<='F'?0:name[0]<='L'?1:name[0]<='R'?2:3);}},
+ {name:'Photograph Cabinet', icon:'▣', bins:['1940s','1950s','1960s','1970s'], rule:'File by the year the photograph was taken.',
+  make(r){const year=1940+Math.floor(r()*40);return record(pick(lists.subjects,r),[['Taken',year],['Print made',year+1+Math.floor(r()*12)],['Location',pick(lists.places,r)]],Math.floor((year-1940)/10));}},
+ {name:'Objects Collection', icon:'⚱', bins:['Wood','Metal','Glass','Ceramic'], rule:'File by the material of the object’s main body.',
+  make(r){const bin=Math.floor(r()*4);return record(pick(lists.colours,r)+' '+pick(lists.objects,r).toLowerCase(),[['Main material',this.bins[bin]],['Found at',pick(lists.places,r)]],bin);}},
+ {name:'Seed Library', icon:'❧', bins:['Summer','Autumn','Winter','Spring'], rule:'File by the recommended sowing month. Use Southern Hemisphere seasons.',
+  make(r){const month=Math.floor(r()*12);return record(pick(lists.plants,r)+' seeds',[['Sow in',['January','February','March','April','May','June','July','August','September','October','November','December'][month]],['Collected at',pick(lists.places,r)]],Math.floor(((month+1)%12)/3));}},
+ {name:'Printed Ephemera', icon:'▤', bins:['Small · 1–10 cm','Medium · 11–20 cm','Large · 21–30 cm','Oversize · 31+ cm'], rule:'File by the longest edge. Check both measurements.',
+  make(r){const width=4+Math.floor(r()*33), height=4+Math.floor(r()*37);return record(pick(lists.titles,r),[['Width',width+' cm'],['Height',height+' cm'],['Printed at',pick(lists.places,r)]],Math.min(3,Math.floor((Math.max(width,height)-1)/10)));}},
+ {name:'Conservation Bench', icon:'✦', bins:['Ready to shelve','Rehouse','Repair','Isolate'], rule:'Isolate anything damp. Otherwise repair tears, rehouse damaged sleeves, or shelve items in good condition.',
+  make(r){const damp=r()<.25, torn=r()<.34, sleeve=r()<.5;return record(pick(lists.titles,r)+' from '+pick(lists.places,r),[['Paper',damp?'Damp':'Dry'],['Edges',torn?'Torn':'Intact'],['Sleeve',sleeve?'Damaged':'Sound']],damp?3:torn?2:sleeve?1:0);}}
+];
+function itemAt(d,i) {
+  const item=desks[d].make(rng((d+1)*100000+i));
+  item.id=String(d+1)+'-'+String(i+1).padStart(4,'0');
+  return item;
+}
+const fresh = () => ({version:1,active:0,counts:desks.map(()=>0),mistakes:0,missedCurrent:desks.map(()=>false),log:[]});
+const int = (value,min,max) => Number.isSafeInteger(value)&&value>=min&&value<=max;
+function validate(s){
+  if (!s||s.version!==1||!int(s.active,0,desks.length-1)||!int(s.mistakes,0,Number.MAX_SAFE_INTEGER)||
+      !Array.isArray(s.counts)||s.counts.length!==desks.length||!s.counts.every(n=>int(n,0,SIZE))||
+      !Array.isArray(s.missedCurrent)||s.missedCurrent.length!==desks.length||!s.missedCurrent.every(v=>typeof v==='boolean')||
+      !Array.isArray(s.log)||s.log.length>8) throw Error('Invalid save');
+  const trailing=s.counts.slice();
+  for(const entry of s.log){
+    if(!entry||!int(entry.desk,0,desks.length-1)||entry.index!==--trailing[entry.desk]||entry.index<0||typeof entry.missed!=='boolean') throw Error('Invalid filing history');
+  }
+  return s;
+}
+let state=fresh();
+const el=id=>document.getElementById(id);
+const format=n=>n.toLocaleString('en-AU');
+try {const saved=window.sortingRoom?.saved ?? localStorage.getItem(SAVE_KEY);if(saved)state=validate(JSON.parse(saved));} catch {}
+function save(message=''){
+  try {
+    const data=JSON.stringify(state);
+    if(window.sortingRoom) window.webkit.messageHandlers.progress.postMessage(data);
+    else localStorage.setItem(SAVE_KEY,data);
+    el('saveStatus').textContent=message||(window.sortingRoom?'Progress saves on this Mac.':'Progress saved on this browser.');
+  }
+  catch {el('saveStatus').textContent=(message?message+' ':'')+'Browser storage is unavailable. Export your save before closing.';}
+}
+let feedback='', marker=null;
+function node(tag,content,cls){
+  const element=document.createElement(tag);
+  if(content!==undefined)element.textContent=content;
+  if(cls)element.className=cls;
+  return element;
+}
+function button(label,cls,action){
+  const element=node('button',label,cls);
+  element.type='button'; element.addEventListener('click',action);return element;
+}
+function focusBin(index=0){
+  const target=el('bins').children[index]||el('card').querySelector('button')||el('desks').children[state.active];
+  target?.focus();
+}
+function select(d){
+  state.active=d;feedback='';marker=null;save();render();
+  el('desks').children[d].focus();
+}
+function render(){
+  const d=state.active, desk=desks[d], count=state.counts[d], complete=count===SIZE;
+  const total=state.counts.reduce((sum,n)=>sum+n,0);
+  el('total').textContent=format(total);el('progress').value=total;
+  el('desks').replaceChildren(...desks.map((entry,i)=>{
+    const b=button('', 'desk', ()=>select(i));
+    b.setAttribute('aria-pressed',String(d===i));
+    b.append(node('span',entry.name),node('small',state.counts[i]===SIZE?'✓':format(state.counts[i])));
+    return b;
+  }));
+  el('stationTitle').textContent=desk.name;
+  el('batch').textContent=complete?'Desk complete':'Batch '+(Math.floor(count/BATCH)+1)+' of '+SIZE/BATCH;
+  el('rule').textContent=complete?format(count)+' items filed at this desk.':desk.rule;
+  el('card').replaceChildren();
+  el('bins').replaceChildren();
+  if(complete){
+    const panel=node('div',undefined,'completion');
+    panel.append(node('h3',total===SIZE*desks.length?'The archive is in order.':'This desk is clear.'));
+    const next=desks.findIndex((_,i)=>state.counts[i]<SIZE);
+    if(next>=0)panel.append(button('Open '+desks[next].name,'plain',()=>select(next)));
+    else panel.append(node('p','All 24,000 records are exactly where they belong.'));
+    el('card').append(panel);
+  } else {
+    const item=itemAt(d,count), stamp=node('div',desk.icon,'stamp'), info=node('div');
+    stamp.setAttribute('aria-hidden','true');
+    info.append(node('div','Record '+item.id,'record'),node('h3',item.title,'item'));
+    const facts=node('div',undefined,'facts');
+    item.fields.forEach(([name,value],i)=>{
+      if(i)facts.append(document.createTextNode(' · '));
+      facts.append(node('strong',name+' '),document.createTextNode(String(value)));
+    });
+    info.append(facts);el('card').append(stamp,info);
+    desk.bins.forEach((label,i)=>{
+      const b=button('', 'bin',()=>file(i));
+      if(marker?.index===i)b.classList.add(marker.kind);
+      b.append(node('kbd',i+1),node('span',label));el('bins').append(b);
+    });
+  }
+  el('feedback').textContent=feedback;
+  el('hint').disabled=complete;el('undo').disabled=!state.log.length;
+  el('stats').textContent=format(count)+' / '+format(SIZE)+' at this desk · '+format(state.mistakes)+' misfile attempts';
+  el('log').replaceChildren(...(state.log.length?state.log.map(({desk,index})=>{
+    const item=itemAt(desk,index);
+    return node('li',item.id+' · '+item.title+' → '+desks[desk].bins[item.bin]);
+  }):[node('li','Your first filing will appear here.')]));
+}
+function file(bin){
+  const desk=state.active,index=state.counts[desk];
+  if(index===SIZE)return;
+  const item=itemAt(desk,index);
+  if(bin!==item.bin){
+    state.mistakes++;state.missedCurrent[desk]=true;marker={index:bin,kind:'wrong'};
+    feedback='Try another tray. '+desks[desk].rule;
+  }else{
+    state.log.unshift({desk,index,missed:state.missedCurrent[desk]});
+    if(state.log.length>8)state.log.pop();
+    state.counts[desk]++;state.missedCurrent[desk]=false;marker=null;
+    const count=state.counts[desk];
+    feedback=(count%BATCH===0?'Batch '+count/BATCH+' complete. ':'')+'Filed '+item.title+' in '+desks[desk].bins[bin]+'.';
+  }
+  save();render();focusBin(bin);
+}
+function hint(){
+  const d=state.active, i=state.counts[d];
+  if(i===SIZE)return;
+  const bin=itemAt(d,i).bin;marker={index:bin,kind:'correct'};
+  feedback='Try tray '+(bin+1)+' · '+desks[d].bins[bin]+'.';render();el('hint').focus();
+}
+function undo(){
+  const entry=state.log.shift();
+  if(!entry)return;
+  state.active=entry.desk;state.counts[entry.desk]=entry.index;state.missedCurrent[entry.desk]=entry.missed;
+  feedback='Returned record '+itemAt(entry.desk,entry.index).id+' to the desk.';marker=null;save();render();focusBin();
+}
+el('hint').onclick=hint;el('undo').onclick=undo;
+window.addEventListener('keydown',e=>{
+  if(e.altKey||e.ctrlKey||e.metaKey||e.shiftKey||e.repeat||e.target.matches('input'))return;
+  const key=e.key.toLowerCase();
+  if(!['1','2','3','4','h','u'].includes(key))return;
+  e.preventDefault();
+  if(key==='h')hint();else if(key==='u')undo();else file(Number(key)-1);
+});
+el('export').onclick=()=>{
+  if(window.sortingRoom){
+    window.webkit.messageHandlers.exportSave.postMessage(JSON.stringify(state,null,2));
+    return;
+  }
+  const url=URL.createObjectURL(new Blob([JSON.stringify(state,null,2)],{type:'application/json'}));
+  const link=node('a');link.href=url;link.download='Sorting-Room-Save.json';document.body.append(link);link.click();link.remove();
+  setTimeout(()=>URL.revokeObjectURL(url),1000);
+};
+el('import').onchange=async event=>{
+  const input=event.target,file=input.files[0];input.value='';
+  if(!file)return;
+  try{
+    if(file.size>100000)throw Error('Save is too large');
+    const incoming=validate(JSON.parse(await file.text()));
+    if(state.counts.some(Boolean)&&!confirm('Replace your current progress with this save?'))return;
+    state=incoming;feedback='';marker=null;save('Save imported.');render();
+  }catch{el('saveStatus').textContent='Could not import that file. Choose a Sorting Room save.';}
+};
+save();render();
+</script>
+</html>
