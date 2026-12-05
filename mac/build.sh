@@ -32,7 +32,7 @@ done
 xcrun lipo -create "$scratch/arm64" "$scratch/x86_64" -output "$app/Contents/MacOS/SortingRoom"
 codesign --force --sign - "$app"
 codesign --verify --strict "$app"
-xcrun lipo -verify_arch arm64 x86_64 "$app/Contents/MacOS/SortingRoom"
+xcrun lipo "$app/Contents/MacOS/SortingRoom" -verify_arch arm64 x86_64
 archive="dist/The-Sorting-Room-$version-mac.zip"
 rm -f "$archive"
 ditto -c -k --keepParent "$app" "$archive"
