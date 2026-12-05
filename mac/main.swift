@@ -3,26 +3,22 @@ import WebKit
 
 final class SortingRoom: NSObject, NSApplicationDelegate, WKScriptMessageHandler, WKNavigationDelegate, WKUIDelegate {
     private var window: NSWindow?
+    private var gameView: WKWebView?
+    private var activeArchive = false
     private var storageAlertShown = false
     private let files = FileManager.default
     private let repository = URL(string: "https://github.com/AnUnfinishedSentenc01/sorting-room/releases")!
     private var gameURL: URL { Bundle.main.url(forResource: "index", withExtension: "html")! }
+    private var archiveURL: URL { Bundle.main.url(forResource: "archive", withExtension: "html")! }
     private var saveURL: URL {
         files.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
             .appendingPathComponent("The Sorting Room", isDirectory: true)
-            .appendingPathComponent("progress.json")
+            .appendingPathComponent(activeArchive ? "progress.json" : "warehouse-progress.json")
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         configureMenu()
         let config = WKWebViewConfiguration()
-        let saved = try? String(contentsOf: saveURL, encoding: .utf8)
-        let encoded = try? JSONEncoder().encode(saved ?? "")
-        let literal = encoded.flatMap { String(data: $0, encoding: .utf8) } ?? "\"\""
-        config.userContentController.addUserScript(WKUserScript(
-            source: "window.sortingRoom = { saved: " + literal + " };",
-            injectionTime: .atDocumentStart, forMainFrameOnly: true
-        ))
         config.userContentController.add(self, name: "progress")
         config.userContentController.add(self, name: "exportSave")
         let view = WKWebView(frame: .zero, configuration: config)
@@ -39,15 +35,35 @@ final class SortingRoom: NSObject, NSApplicationDelegate, WKScriptMessageHandler
         appWindow.center()
         appWindow.makeKeyAndOrderFront(nil)
         window = appWindow
-        view.loadFileURL(gameURL, allowingReadAccessTo: gameURL)
+        gameView = view
+        loadGame(archive: false)
         NSApp.activate(ignoringOtherApps: true)
     }
+
+    private func loadGame(archive: Bool) {
+        guard let view = gameView else { return }
+        activeArchive = archive
+        let controller = view.configuration.userContentController
+        controller.removeAllUserScripts()
+        let saved = try? String(contentsOf: saveURL, encoding: .utf8)
+        let encoded = try? JSONEncoder().encode(saved ?? "")
+        let literal = encoded.flatMap { String(data: $0, encoding: .utf8) } ?? "\"\""
+        controller.addUserScript(WKUserScript(
+            source: "window.sortingRoom = { saved: " + literal + " };",
+            injectionTime: .atDocumentStart, forMainFrameOnly: true
+        ))
+        let url = archive ? archiveURL : gameURL
+        view.loadFileURL(url, allowingReadAccessTo: url)
+    }
+
+    @objc private func showArchive() { if !activeArchive { loadGame(archive: true) } }
+    @objc private func showWarehouse() { if activeArchive { loadGame(archive: false) } }
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
 
     func webView(_ view: WKWebView, decidePolicyFor action: WKNavigationAction,
                  decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
-        decisionHandler(action.request.url == gameURL ? .allow : .cancel)
+        decisionHandler(action.request.url == (activeArchive ? archiveURL : gameURL) ? .allow : .cancel)
     }
 
     func webView(_ view: WKWebView, runOpenPanelWith parameters: WKOpenPanelParameters,
@@ -71,7 +87,7 @@ final class SortingRoom: NSObject, NSApplicationDelegate, WKScriptMessageHandler
     }
 
     func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
-        guard message.frameInfo.isMainFrame, message.frameInfo.request.url == gameURL,
+        guard message.frameInfo.isMainFrame, message.frameInfo.request.url == (activeArchive ? archiveURL : gameURL),
               let data = message.body as? String, data.utf8.count < 100_000 else { return }
         if message.name == "progress" {
             do {
@@ -86,7 +102,7 @@ final class SortingRoom: NSObject, NSApplicationDelegate, WKScriptMessageHandler
             }
         } else if message.name == "exportSave" {
             let panel = NSSavePanel()
-            panel.nameFieldStringValue = "Sorting-Room-Save.json"
+            panel.nameFieldStringValue = activeArchive ? "Sorting-Room-Save.json" : "Sorting-Room-Warehouse-Save.json"
             panel.beginSheetModal(for: window!) { response in
                 guard response == .OK, let url = panel.url else { return }
                 do { try data.write(to: url, atomically: true, encoding: .utf8) }
@@ -113,6 +129,9 @@ final class SortingRoom: NSObject, NSApplicationDelegate, WKScriptMessageHandler
         appMenu.addItem(withTitle: "About The Sorting Room", action: #selector(NSApplication.orderFrontStandardAboutPanel(_:)), keyEquivalent: "")
         let updates = appMenu.addItem(withTitle: "Check for Updates…", action: #selector(checkForUpdates), keyEquivalent: "")
         updates.target = self
+        appMenu.addItem(.separator())
+        appMenu.addItem(withTitle: "Open Brick Warehouse", action: #selector(showWarehouse), keyEquivalent: "").target = self
+        appMenu.addItem(withTitle: "Open Municipal Archive", action: #selector(showArchive), keyEquivalent: "").target = self
         appMenu.addItem(.separator())
         appMenu.addItem(withTitle: "Quit The Sorting Room", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
         appItem.submenu = appMenu

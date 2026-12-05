@@ -14,7 +14,7 @@ jobs:
       - name: Compile and package both Mac architectures
         shell: bash
         run: |
-          version=0.1.0
+          version=0.2.0
           if [[ "$GITHUB_REF_TYPE" == tag ]]; then version="${GITHUB_REF_NAME#v}"; fi
           bash mac/build.sh "$version"
       - uses: actions/upload-artifact@v4
@@ -40,7 +40,7 @@ jobs:
           tag="$GITHUB_REF_NAME"
           args=(--verify-tag)
           if [[ "$GITHUB_REF_TYPE" == branch ]]; then
-            tag=v0.1.0
+            tag=v0.2.0
             args=(--target "$GITHUB_SHA")
           fi
           if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
